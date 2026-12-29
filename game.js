@@ -3,7 +3,10 @@
   const ctx = canvas.getContext("2d");
   const newGameBtn = document.getElementById("newGameBtn");
   const soundToggle = document.getElementById("soundToggle");
-  const scoreDisplay = document.getElementById("scoreDisplay");
+  const hudLevel = document.getElementById("hudLevel");
+  const hudScore = document.getElementById("hudScore");
+  const hudTimer = document.getElementById("hudTimer");
+  const hudSystems = document.getElementById("hudSystems");
   const logicPanelBtn = document.getElementById("logicPanelBtn");
   const logicModal = document.getElementById("logicModal");
   const closeLogicBtn = document.getElementById("closeLogicBtn");
@@ -80,9 +83,17 @@
   let level2TimeLeft = 90;
   let score = 0;
 
+  function updateHUD() {
+    hudLevel.textContent = String(currentLevel);
+    hudScore.textContent = String(score);
+    hudTimer.textContent = currentLevel === 2 ? `${Math.ceil(level2TimeLeft)}s` : "--";
+    hudTimer.style.color = currentLevel === 2 && level2TimeLeft <= 15 ? "#f87171" : "var(--accent)";
+    hudSystems.textContent = `${logicNodesUnlocked}/${requiredNodes}`;
+  }
+
   function updateScore(points) {
     score += points;
-    scoreDisplay.textContent = `SCORE: ${score}`;
+    updateHUD();
   }
 
   // Player character (Cyber-Drone)
@@ -166,7 +177,6 @@
     currentLevel = level;
     if (level === 1) {
       score = 0;
-      scoreDisplay.textContent = "SCORE: 0";
     }
     requiredNodes = currentLevel === 2 ? 2 : 1;
     secretCode = generateSecret();
@@ -181,6 +191,7 @@
     particles = [];
     player.x = PEGS_START_X;
     player.y = ROW_START_Y + 4;
+    updateHUD();
     playTone(440, 0.09, "triangle", 0.06);
   }
 
@@ -816,6 +827,7 @@
         playTone(220, 0.18, "sawtooth", 0.07);
         setTimeout(() => playTone(165, 0.28, "sawtooth", 0.07), 160);
       }
+      updateHUD();
     }
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
 
