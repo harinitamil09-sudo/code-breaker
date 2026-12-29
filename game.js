@@ -2,6 +2,7 @@
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
   const newGameBtn = document.getElementById("newGameBtn");
+  const restartBtn = document.getElementById("restartBtn");
   const soundToggle = document.getElementById("soundToggle");
   const hudLevel = document.getElementById("hudLevel");
   const hudScore = document.getElementById("hudScore");
@@ -974,6 +975,11 @@
   newGameBtn.addEventListener("click", () => {
     const nextLevel = gameState === "won" && currentLevel === 1 && logicNodesUnlocked >= requiredNodes ? 2 : 1;
     resetGame(nextLevel);
+  });
+
+  restartBtn.addEventListener("click", () => {
+    logicModal.classList.add("hidden");
+    resetGame(1);
   });
 
   soundToggle.addEventListener("click", () => {
