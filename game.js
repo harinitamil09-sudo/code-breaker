@@ -3,6 +3,7 @@
   const ctx = canvas.getContext("2d");
   const newGameBtn = document.getElementById("newGameBtn");
   const soundToggle = document.getElementById("soundToggle");
+  const scoreDisplay = document.getElementById("scoreDisplay");
   const logicPanelBtn = document.getElementById("logicPanelBtn");
   const logicModal = document.getElementById("logicModal");
   const closeLogicBtn = document.getElementById("closeLogicBtn");
@@ -77,6 +78,12 @@
   let logicNodesUnlocked = 0;
   let requiredNodes = 1;
   let level2TimeLeft = 90;
+  let score = 0;
+
+  function updateScore(points) {
+    score += points;
+    scoreDisplay.textContent = `SCORE: ${score}`;
+  }
 
   // Player character (Cyber-Drone)
   const player = {
@@ -157,6 +164,10 @@
 
   function resetGame(level = 1) {
     currentLevel = level;
+    if (level === 1) {
+      score = 0;
+      scoreDisplay.textContent = "SCORE: 0";
+    }
     requiredNodes = currentLevel === 2 ? 2 : 1;
     secretCode = generateSecret();
     guesses = Array.from({ length: MAX_ROWS }, () => [null, null, null, null]);
@@ -273,6 +284,9 @@
 
     if (result.exact === CODE_LENGTH) {
       gameState = "won";
+      const remainingTriesBonus = (MAX_ROWS - 1 - activeRow) * 50;
+      const timeBonus = currentLevel === 2 ? Math.ceil(level2TimeLeft) * 5 : 0;
+      updateScore(500 + remainingTriesBonus + timeBonus);
       spawnWinParticles();
       playTone(523.25, 0.12, "triangle", 0.08);
       setTimeout(() => playTone(659.25, 0.12, "triangle", 0.08), 110);
@@ -1005,6 +1019,7 @@
       btn.addEventListener("click", () => {
         if (opt === challenge.answer) {
           logicNodesUnlocked++;
+          updateScore(150);
           const hintIndex = Math.floor(Math.random() * CODE_LENGTH);
           const hintColor = COLORS[secretCode[hintIndex]];
           if (gameState === "playing" && currentGuess[hintIndex] === null) {
