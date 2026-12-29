@@ -162,3 +162,65 @@ body {
   color: var(--text);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
+
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(4, 7, 17, 0.78);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 20;
+}
+
+.modal.hidden {
+  display: none;
+}
+
+.modal-card {
+  width: min(400px, 100%);
+  background: #0c1428;
+  border: 1px solid var(--accent);
+  border-radius: 14px;
+  padding: 18px;
+  box-shadow: 0 0 32px rgba(56, 189, 248, 0.25);
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.modal-header h2 {
+  font-size: 0.95rem;
+  letter-spacing: 0.14em;
+  color: var(--accent);
+}
+
+.logic-prompt {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.95rem;
+  background: #060b18;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  margin-bottom: 14px;
+  color: #f8fafc;
+}
+
+.logic-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.logic-feedback {
+  min-height: 20px;
+  font-size: 0.82rem;
+  color: #4ade80;
+}

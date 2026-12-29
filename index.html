@@ -14,6 +14,7 @@
         <span class="subtitle">2D CIPHER VAULT</span>
       </div>
       <div class="header-actions">
+        <button id="logicPanelBtn" class="btn btn-ghost" type="button">Code Panel</button>
         <button id="soundToggle" class="btn btn-ghost" type="button" aria-label="Toggle sound">SFX: ON</button>
         <button id="newGameBtn" class="btn btn-primary" type="button">New Game</button>
       </div>
@@ -33,6 +34,18 @@
       <span><code>Enter</code> submit</span>
     </footer>
   </main>
+
+  <div id="logicModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="logicTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="logicTitle">LOGIC CODE PANEL</h2>
+        <button id="closeLogicBtn" class="btn btn-ghost" type="button">✕</button>
+      </div>
+      <p id="logicPrompt" class="logic-prompt"></p>
+      <div id="logicOptions" class="logic-options"></div>
+      <p id="logicFeedback" class="logic-feedback"></p>
+    </div>
+  </div>
 
   <script src="game.js"></script>
 </body>

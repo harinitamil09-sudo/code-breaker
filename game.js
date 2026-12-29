@@ -3,6 +3,12 @@
   const ctx = canvas.getContext("2d");
   const newGameBtn = document.getElementById("newGameBtn");
   const soundToggle = document.getElementById("soundToggle");
+  const logicPanelBtn = document.getElementById("logicPanelBtn");
+  const logicModal = document.getElementById("logicModal");
+  const closeLogicBtn = document.getElementById("closeLogicBtn");
+  const logicPrompt = document.getElementById("logicPrompt");
+  const logicOptions = document.getElementById("logicOptions");
+  const logicFeedback = document.getElementById("logicFeedback");
 
   // Logical canvas dimensions (scaled for HiDPI)
   const WIDTH = 520;
@@ -764,6 +770,63 @@
     soundEnabled = !soundEnabled;
     soundToggle.textContent = soundEnabled ? "SFX: ON" : "SFX: OFF";
   });
+
+  // Interactive Logic Code Panels
+  const LOGIC_CHALLENGES = [
+    {
+      prompt: "GATE: 1010 XOR 1100 = ?",
+      options: ["0110", "1110", "0010", "1000"],
+      answer: "0110"
+    },
+    {
+      prompt: "SEQUENCE: 3, 6, 12, 24, ?",
+      options: ["36", "48", "30", "42"],
+      answer: "48"
+    },
+    {
+      prompt: "GATE: (1 AND 0) OR 1 = ?",
+      options: ["0", "1", "NULL", "2"],
+      answer: "1"
+    },
+    {
+      prompt: "HEX: 0x0A + 0x05 = ?",
+      options: ["15", "14", "16", "12"],
+      answer: "15"
+    }
+  ];
+
+  function openLogicPanel() {
+    const challenge = LOGIC_CHALLENGES[Math.floor(Math.random() * LOGIC_CHALLENGES.length)];
+    logicPrompt.textContent = challenge.prompt;
+    logicFeedback.textContent = "";
+    logicOptions.innerHTML = "";
+
+    challenge.options.forEach((opt) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn btn-ghost";
+      btn.textContent = opt;
+      btn.addEventListener("click", () => {
+        if (opt === challenge.answer) {
+          const hintIndex = Math.floor(Math.random() * CODE_LENGTH);
+          const hintColor = COLORS[secretCode[hintIndex]];
+          logicFeedback.style.color = "#4ade80";
+          logicFeedback.textContent = `ACCESS GRANTED! Hint: Slot ${hintIndex + 1} is ${hintColor.name} (${hintColor.label}).`;
+          playTone(660, 0.14, "triangle", 0.08);
+        } else {
+          logicFeedback.style.color = "#f87171";
+          logicFeedback.textContent = "ACCESS DENIED. Try another value.";
+          playTone(180, 0.12, "sawtooth", 0.06);
+        }
+      });
+      logicOptions.appendChild(btn);
+    });
+
+    logicModal.classList.remove("hidden");
+  }
+
+  logicPanelBtn.addEventListener("click", openLogicPanel);
+  closeLogicBtn.addEventListener("click", () => logicModal.classList.add("hidden"));
 
   setupHiDPI();
   resetGame();
