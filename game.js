@@ -74,6 +74,7 @@
   let particles = [];
   let pulseTime = 0;
   let currentLevel = 1;
+  let logicNodeUnlocked = false;
 
   // Player character (Cyber-Drone)
   const player = {
@@ -143,6 +144,7 @@
     activeRow = 0;
     selectedSlot = 0;
     gameState = "playing";
+    logicNodeUnlocked = false;
     particles = [];
     player.x = PEGS_START_X;
     player.y = ROW_START_Y + 4;
@@ -401,13 +403,13 @@
     ctx.font = "bold 11px Segoe UI, sans-serif";
     if (gameState === "won") {
       ctx.fillStyle = "#4ade80";
-      ctx.fillText("CRACKED!", WIDTH - BOARD_X - 16, SECRET_Y + 27);
+      ctx.fillText(logicNodeUnlocked ? "LVL 1 COMPLETE!" : "CIPHER CRACKED!", WIDTH - BOARD_X - 16, SECRET_Y + 27);
     } else if (gameState === "lost") {
       ctx.fillStyle = "#f87171";
       ctx.fillText("LOCKED", WIDTH - BOARD_X - 16, SECRET_Y + 27);
     } else {
       ctx.fillStyle = "#38bdf8";
-      ctx.fillText(`LVL ${currentLevel} • TRY ${activeRow + 1}/${MAX_ROWS}`, WIDTH - BOARD_X - 16, SECRET_Y + 27);
+      ctx.fillText(`LVL ${currentLevel} • NODE ${logicNodeUnlocked ? "1/1" : "0/1"} • ${activeRow + 1}/${MAX_ROWS}`, WIDTH - BOARD_X - 16, SECRET_Y + 27);
     }
   }
 
@@ -518,14 +520,24 @@
     ctx.stroke();
 
     ctx.fillStyle = "#4ade80";
-    ctx.font = "bold 22px Segoe UI, sans-serif";
+    ctx.font = "bold 20px Segoe UI, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("SYSTEM UNLOCKED", WIDTH / 2, 298);
+    ctx.fillText(
+      logicNodeUnlocked ? "LEVEL 1 COMPLETE!" : "SYSTEM UNLOCKED",
+      WIDTH / 2,
+      298
+    );
 
     ctx.fillStyle = "#cbd5e1";
     ctx.font = "13px Segoe UI, sans-serif";
-    ctx.fillText(`Cipher cracked in ${activeRow + 1} / ${MAX_ROWS} tries`, WIDTH / 2, 330);
+    ctx.fillText(
+      logicNodeUnlocked
+        ? `All systems unlocked in ${activeRow + 1} / ${MAX_ROWS} tries`
+        : `Cipher cracked! (Hack a Code Panel for 100%)`,
+      WIDTH / 2,
+      330
+    );
     ctx.fillStyle = "#38bdf8";
     ctx.font = "bold 12px Segoe UI, sans-serif";
     ctx.fillText("Click 'New Game' to play again", WIDTH / 2, 352);
@@ -920,6 +932,7 @@
       btn.textContent = opt;
       btn.addEventListener("click", () => {
         if (opt === challenge.answer) {
+          logicNodeUnlocked = true;
           const hintIndex = Math.floor(Math.random() * CODE_LENGTH);
           const hintColor = COLORS[secretCode[hintIndex]];
           if (gameState === "playing" && currentGuess[hintIndex] === null) {
