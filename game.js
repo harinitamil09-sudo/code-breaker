@@ -76,6 +76,7 @@
   let currentLevel = 1;
   let logicNodesUnlocked = 0;
   let requiredNodes = 1;
+  let level2TimeLeft = 90;
 
   // Player character (Cyber-Drone)
   const player = {
@@ -165,6 +166,7 @@
     selectedSlot = 0;
     gameState = "playing";
     logicNodesUnlocked = 0;
+    level2TimeLeft = 90;
     particles = [];
     player.x = PEGS_START_X;
     player.y = ROW_START_Y + 4;
@@ -429,8 +431,9 @@
       ctx.fillStyle = "#f87171";
       ctx.fillText("LOCKED", WIDTH - BOARD_X - 16, SECRET_Y + 27);
     } else {
-      ctx.fillStyle = currentLevel === 2 ? "#f59e0b" : "#38bdf8";
-      ctx.fillText(`LVL ${currentLevel} • NODE ${logicNodesUnlocked}/${requiredNodes} • ${activeRow + 1}/${MAX_ROWS}`, WIDTH - BOARD_X - 16, SECRET_Y + 27);
+      const timeTag = currentLevel === 2 ? ` • ${Math.ceil(level2TimeLeft)}s` : "";
+      ctx.fillStyle = currentLevel === 2 && level2TimeLeft <= 15 ? "#f87171" : currentLevel === 2 ? "#f59e0b" : "#38bdf8";
+      ctx.fillText(`LVL ${currentLevel} • NODE ${logicNodesUnlocked}/${requiredNodes} • ${activeRow + 1}/${MAX_ROWS}${timeTag}`, WIDTH - BOARD_X - 16, SECRET_Y + 27);
     }
   }
 
@@ -791,6 +794,15 @@
     pulseTime = ts * 0.001;
 
     updatePlayer(dt);
+    if (currentLevel === 2 && gameState === "playing") {
+      level2TimeLeft -= dt;
+      if (level2TimeLeft <= 0) {
+        level2TimeLeft = 0;
+        gameState = "lost";
+        playTone(220, 0.18, "sawtooth", 0.07);
+        setTimeout(() => playTone(165, 0.28, "sawtooth", 0.07), 160);
+      }
+    }
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
 
     drawEnvironment();
