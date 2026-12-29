@@ -505,6 +505,58 @@
     }
   }
 
+  function drawUnlockBanner() {
+    if (gameState !== "won") return;
+    ctx.save();
+    ctx.fillStyle = "rgba(6, 11, 24, 0.86)";
+    ctx.strokeStyle = "#22c55e";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(70, 260, WIDTH - 140, 110, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#4ade80";
+    ctx.font = "bold 22px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("SYSTEM UNLOCKED", WIDTH / 2, 298);
+
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "13px Segoe UI, sans-serif";
+    ctx.fillText(`Cipher cracked in ${activeRow + 1} / ${MAX_ROWS} tries`, WIDTH / 2, 330);
+    ctx.fillStyle = "#38bdf8";
+    ctx.font = "bold 12px Segoe UI, sans-serif";
+    ctx.fillText("Click 'New Game' to play again", WIDTH / 2, 352);
+    ctx.restore();
+  }
+
+  function drawLockBanner() {
+    if (gameState !== "lost") return;
+    ctx.save();
+    ctx.fillStyle = "rgba(6, 11, 24, 0.88)";
+    ctx.strokeStyle = "#ef4444";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(70, 260, WIDTH - 140, 110, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#f87171";
+    ctx.font = "bold 20px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("ACCESS DENIED", WIDTH / 2, 296);
+
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "13px Segoe UI, sans-serif";
+    ctx.fillText("Wrong code — all 10 attempts used", WIDTH / 2, 326);
+    ctx.fillStyle = "#38bdf8";
+    ctx.font = "bold 12px Segoe UI, sans-serif";
+    ctx.fillText("Click 'New Game' to try again", WIDTH / 2, 350);
+    ctx.restore();
+  }
+
   function drawPlayer() {
     if (gameState !== "playing") return;
 
@@ -554,6 +606,20 @@
     ctx.fill();
 
     ctx.restore();
+  }
+
+  function getNearbyPanel() {
+    if (gameState !== "playing") return null;
+    const panels = [
+      { x: 14, y: 507 },
+      { x: WIDTH - 14, y: 507 }
+    ];
+    for (let i = 0; i < panels.length; i++) {
+      if (Math.hypot(player.x - panels[i].x, player.y - panels[i].y) <= 70) {
+        return panels[i];
+      }
+    }
+    return null;
   }
 
   function drawEnvironment() {
@@ -613,9 +679,12 @@
       { x: 6, y: 465, w: 16, h: 85 },
       { x: WIDTH - 22, y: 465, w: 16, h: 85 }
     ];
+    const nearbyPanel = getNearbyPanel();
     for (const p of panels) {
+      const isNear = nearbyPanel && Math.abs(nearbyPanel.x - (p.x + p.w / 2)) < 5;
       ctx.fillStyle = "#091226";
-      ctx.strokeStyle = "rgba(139, 92, 246, 0.45)";
+      ctx.strokeStyle = isNear ? "#38bdf8" : "rgba(139, 92, 246, 0.45)";
+      ctx.lineWidth = isNear ? 2 : 1;
       ctx.beginPath();
       ctx.roundRect(p.x, p.y, p.w, p.h, 4);
       ctx.fill();
@@ -623,8 +692,24 @@
 
       // Animated waveform bar
       const barH = 18 + Math.sin(pulseTime * 6) * 12;
-      ctx.fillStyle = "rgba(139, 92, 246, 0.65)";
+      ctx.fillStyle = isNear ? "#38bdf8" : "rgba(139, 92, 246, 0.65)";
       ctx.fillRect(p.x + 4, p.y + p.h - 10 - barH, p.w - 8, barH);
+    }
+
+    if (nearbyPanel) {
+      const promptX = nearbyPanel.x < WIDTH / 2 ? nearbyPanel.x + 26 : nearbyPanel.x - 86;
+      ctx.fillStyle = "rgba(6, 11, 24, 0.9)";
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(promptX, nearbyPanel.y - 14, 62, 24, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#38bdf8";
+      ctx.font = "bold 11px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("PRESS E", promptX + 31, nearbyPanel.y - 2);
     }
 
     ctx.restore();
@@ -645,6 +730,8 @@
     drawPlayer();
     drawPaletteAndControls();
     drawParticles();
+    drawUnlockBanner();
+    drawLockBanner();
 
     requestAnimationFrame(render);
   }
@@ -741,6 +828,10 @@
       keys.up = true;
     } else if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") {
       keys.down = true;
+    } else if (e.key === "e" || e.key === "E") {
+      if (getNearbyPanel()) {
+        openLogicPanel();
+      }
     } else if (e.key >= "1" && e.key <= "6") {
       placeColor(Number(e.key) - 1);
     } else if (e.key === "Backspace") {
@@ -830,9 +921,14 @@
         if (opt === challenge.answer) {
           const hintIndex = Math.floor(Math.random() * CODE_LENGTH);
           const hintColor = COLORS[secretCode[hintIndex]];
+          if (gameState === "playing" && currentGuess[hintIndex] === null) {
+            currentGuess[hintIndex] = secretCode[hintIndex];
+            guesses[activeRow] = [...currentGuess];
+          }
           logicFeedback.style.color = "#4ade80";
-          logicFeedback.textContent = `ACCESS GRANTED! Hint: Slot ${hintIndex + 1} is ${hintColor.name} (${hintColor.label}).`;
+          logicFeedback.textContent = `SYSTEM NODE UNLOCKED! Slot ${hintIndex + 1} = ${hintColor.name} (${hintColor.label}).`;
           playTone(660, 0.14, "triangle", 0.08);
+          setTimeout(() => logicModal.classList.add("hidden"), 1100);
         } else {
           logicFeedback.style.color = "#f87171";
           logicFeedback.textContent = "ACCESS DENIED. Try another value.";
