@@ -550,6 +550,80 @@
     ctx.restore();
   }
 
+  function drawEnvironment() {
+    ctx.save();
+
+    // Back wall & floor perspective
+    ctx.fillStyle = "#060b18";
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    // Subtle wall paneling
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.08)";
+    ctx.lineWidth = 1;
+    for (let x = 26; x < WIDTH; x += 52) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, HEIGHT);
+      ctx.stroke();
+    }
+
+    // Locked Vault Door (top center behind cipher bar)
+    const doorColor = gameState === "won" ? "#22c55e" : gameState === "lost" ? "#ef4444" : "#38bdf8";
+    ctx.fillStyle = "#0b1326";
+    ctx.strokeStyle = doorColor;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(14, 10, WIDTH - 28, 72, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    // Left & Right Computer Terminals
+    const terminals = [
+      { x: 6, y: 120, w: 16, h: 120 },
+      { x: WIDTH - 22, y: 120, w: 16, h: 120 },
+      { x: 6, y: 310, w: 16, h: 120 },
+      { x: WIDTH - 22, y: 310, w: 16, h: 120 }
+    ];
+    for (let i = 0; i < terminals.length; i++) {
+      const t = terminals[i];
+      ctx.fillStyle = "#0d162e";
+      ctx.strokeStyle = "#1e3a5f";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(t.x, t.y, t.w, t.h, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // Blinking server/computer LEDs
+      for (let led = 0; led < 5; led++) {
+        const active = Math.sin(pulseTime * 4 + i * 1.7 + led) > 0;
+        ctx.fillStyle = active ? "#38bdf8" : "#1e293b";
+        ctx.fillRect(t.x + 4, t.y + 12 + led * 20, t.w - 8, 6);
+      }
+    }
+
+    // Digital Status Panels (bottom corners)
+    const panels = [
+      { x: 6, y: 465, w: 16, h: 85 },
+      { x: WIDTH - 22, y: 465, w: 16, h: 85 }
+    ];
+    for (const p of panels) {
+      ctx.fillStyle = "#091226";
+      ctx.strokeStyle = "rgba(139, 92, 246, 0.45)";
+      ctx.beginPath();
+      ctx.roundRect(p.x, p.y, p.w, p.h, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // Animated waveform bar
+      const barH = 18 + Math.sin(pulseTime * 6) * 12;
+      ctx.fillStyle = "rgba(139, 92, 246, 0.65)";
+      ctx.fillRect(p.x + 4, p.y + p.h - 10 - barH, p.w - 8, barH);
+    }
+
+    ctx.restore();
+  }
+
   let lastTime = 0;
   function render(ts) {
     const dt = lastTime ? Math.min(0.05, (ts - lastTime) / 1000) : 0.016;
@@ -559,6 +633,7 @@
     updatePlayer(dt);
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
 
+    drawEnvironment();
     drawSecretBar();
     drawBoardRows();
     drawPlayer();
