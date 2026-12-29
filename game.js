@@ -771,7 +771,7 @@
     soundToggle.textContent = soundEnabled ? "SFX: ON" : "SFX: OFF";
   });
 
-  // Interactive Logic Code Panels
+  // Interactive Logic Code Panels (Numbers, Symbols & Logical Patterns)
   const LOGIC_CHALLENGES = [
     {
       prompt: "GATE: 1010 XOR 1100 = ?",
@@ -779,19 +779,39 @@
       answer: "0110"
     },
     {
-      prompt: "SEQUENCE: 3, 6, 12, 24, ?",
+      prompt: "NUMBER PATTERN: 3, 6, 12, 24, ?",
       options: ["36", "48", "30", "42"],
       answer: "48"
     },
     {
-      prompt: "GATE: (1 AND 0) OR 1 = ?",
+      prompt: "NUMBER PATTERN: 2, 5, 10, 17, ?",
+      options: ["24", "26", "25", "28"],
+      answer: "26"
+    },
+    {
+      prompt: "SYMBOL PATTERN: ▲, ■, ●, ▲, ■, ?",
+      options: ["▲", "■", "●", "◆"],
+      answer: "●"
+    },
+    {
+      prompt: "SYMBOL CIPHER: ★=2, ◆=5 → ★ + ◆ + ★ = ?",
+      options: ["7", "9", "10", "12"],
+      answer: "9"
+    },
+    {
+      prompt: "LOGIC GATE: (1 AND 0) OR 1 = ?",
       options: ["0", "1", "NULL", "2"],
       answer: "1"
     },
     {
-      prompt: "HEX: 0x0A + 0x05 = ?",
+      prompt: "HEX CODE: 0x0A + 0x05 = ?",
       options: ["15", "14", "16", "12"],
       answer: "15"
+    },
+    {
+      prompt: "LOGIC PATTERN: A1, C3, E5, G7, ?",
+      options: ["H8", "I9", "J10", "I8"],
+      answer: "I9"
     }
   ];
 
