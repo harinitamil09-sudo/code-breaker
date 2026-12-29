@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Code Breaker 2D</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="game-shell">
+    <header class="game-header">
+      <div class="title-group">
+        <h1>CODE BREAKER</h1>
+        <span class="subtitle">2D CIPHER VAULT</span>
+      </div>
+      <div class="header-actions">
+        <button id="soundToggle" class="btn btn-ghost" type="button" aria-label="Toggle sound">SFX: ON</button>
+        <button id="newGameBtn" class="btn btn-primary" type="button">New Game</button>
+      </div>
+    </header>
+
+    <section class="canvas-wrap">
+      <canvas id="gameCanvas" width="520" height="720"></canvas>
+    </section>
+
+    <footer class="controls-hint">
+      <span>Click colors or press <code>1</code>–<code>6</code></span>
+      <span>•</span>
+      <span><code>Backspace</code> to undo</span>
+      <span>•</span>
+      <span><code>Enter</code> to submit</span>
+    </footer>
+  </main>
+
+  <script src="game.js"></script>
+</body>
+</html>

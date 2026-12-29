@@ -1,0 +1,572 @@
+(() => {
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+  const newGameBtn = document.getElementById("newGameBtn");
+  const soundToggle = document.getElementById("soundToggle");
+
+  // Logical canvas dimensions (scaled for HiDPI)
+  const WIDTH = 520;
+  const HEIGHT = 720;
+
+  const CODE_LENGTH = 4;
+  const MAX_ROWS = 10;
+
+  const COLORS = [
+    { id: 0, name: "Crimson", hex: "#ef4444", glow: "rgba(239, 68, 68, 0.45)", label: "1" },
+    { id: 1, name: "Cyan", hex: "#06b6d4", glow: "rgba(6, 182, 212, 0.45)", label: "2" },
+    { id: 2, name: "Amber", hex: "#f59e0b", glow: "rgba(245, 158, 11, 0.45)", label: "3" },
+    { id: 3, name: "Emerald", hex: "#10b981", glow: "rgba(16, 185, 129, 0.45)", label: "4" },
+    { id: 4, name: "Violet", hex: "#8b5cf6", glow: "rgba(139, 92, 246, 0.45)", label: "5" },
+    { id: 5, name: "Magenta", hex: "#ec4899", glow: "rgba(236, 72, 153, 0.45)", label: "6" }
+  ];
+
+  // Layout constants
+  const BOARD_X = 28;
+  const SECRET_Y = 22;
+  const ROW_START_Y = 92;
+  const ROW_HEIGHT = 48;
+  const PEG_RADIUS = 16;
+  const PEG_GAP = 54;
+  const PEGS_START_X = BOARD_X + 68;
+  const FEEDBACK_X = PEGS_START_X + CODE_LENGTH * PEG_GAP + 24;
+  const PALETTE_Y = 602;
+  const SUBMIT_BTN = { x: 356, y: 656, w: 136, h: 42 };
+  const CLEAR_BTN = { x: 28, y: 656, w: 108, h: 42 };
+
+  // Audio state
+  let soundEnabled = true;
+  let audioCtx = null;
+
+  function playTone(freq, duration = 0.08, type = "sine", volume = 0.08) {
+    if (!soundEnabled) return;
+    if (!audioCtx) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) return;
+      audioCtx = new AudioContext();
+    }
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
+  }
+
+  // Game state
+  let secretCode = [];
+  let guesses = [];
+  let feedbacks = [];
+  let currentGuess = [null, null, null, null];
+  let activeRow = 0;
+  let selectedSlot = 0;
+  let gameState = "playing"; // "playing" | "won" | "lost"
+  let hoverTarget = null;
+  let particles = [];
+  let pulseTime = 0;
+
+  function setupHiDPI() {
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = WIDTH * dpr;
+    canvas.height = HEIGHT * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function generateSecret() {
+    return Array.from({ length: CODE_LENGTH }, () =>
+      Math.floor(Math.random() * COLORS.length)
+    );
+  }
+
+  function resetGame() {
+    secretCode = generateSecret();
+    guesses = Array.from({ length: MAX_ROWS }, () => [null, null, null, null]);
+    feedbacks = Array.from({ length: MAX_ROWS }, () => ({ exact: 0, partial: 0 }));
+    currentGuess = [null, null, null, null];
+    activeRow = 0;
+    selectedSlot = 0;
+    gameState = "playing";
+    particles = [];
+    playTone(440, 0.09, "triangle", 0.06);
+  }
+
+  function evaluateGuess(guess, secret) {
+    let exact = 0;
+    let partial = 0;
+    const secretUsed = [false, false, false, false];
+    const guessUsed = [false, false, false, false];
+
+    for (let i = 0; i < CODE_LENGTH; i++) {
+      if (guess[i] === secret[i]) {
+        exact++;
+        secretUsed[i] = true;
+        guessUsed[i] = true;
+      }
+    }
+
+    for (let i = 0; i < CODE_LENGTH; i++) {
+      if (guessUsed[i]) continue;
+      for (let j = 0; j < CODE_LENGTH; j++) {
+        if (!secretUsed[j] && guess[i] === secret[j]) {
+          partial++;
+          secretUsed[j] = true;
+          break;
+        }
+      }
+    }
+
+    return { exact, partial };
+  }
+
+  function placeColor(colorId) {
+    if (gameState !== "playing") return;
+    currentGuess[selectedSlot] = colorId;
+    guesses[activeRow] = [...currentGuess];
+    playTone(320 + colorId * 55, 0.07, "sine", 0.07);
+
+    // Advance to next empty slot if available
+    const nextEmpty = currentGuess.findIndex((c, idx) => c === null && idx > selectedSlot);
+    if (nextEmpty !== -1) {
+      selectedSlot = nextEmpty;
+    } else {
+      const anyEmpty = currentGuess.findIndex((c) => c === null);
+      if (anyEmpty !== -1) {
+        selectedSlot = anyEmpty;
+      } else if (selectedSlot < CODE_LENGTH - 1) {
+        selectedSlot++;
+      }
+    }
+  }
+
+  function clearSlot(slotIndex = selectedSlot) {
+    if (gameState !== "playing") return;
+    if (currentGuess[slotIndex] !== null) {
+      currentGuess[slotIndex] = null;
+      guesses[activeRow] = [...currentGuess];
+      selectedSlot = slotIndex;
+      playTone(220, 0.06, "sine", 0.05);
+    } else if (slotIndex > 0) {
+      selectedSlot = slotIndex - 1;
+      currentGuess[selectedSlot] = null;
+      guesses[activeRow] = [...currentGuess];
+      playTone(220, 0.06, "sine", 0.05);
+    }
+  }
+
+  function clearRow() {
+    if (gameState !== "playing") return;
+    currentGuess = [null, null, null, null];
+    guesses[activeRow] = [...currentGuess];
+    selectedSlot = 0;
+    playTone(190, 0.08, "sawtooth", 0.04);
+  }
+
+  function spawnWinParticles() {
+    for (let i = 0; i < 65; i++) {
+      const color = COLORS[Math.floor(Math.random() * COLORS.length)].hex;
+      particles.push({
+        x: WIDTH / 2 + (Math.random() - 0.5) * 180,
+        y: 120 + Math.random() * 80,
+        vx: (Math.random() - 0.5) * 6,
+        vy: (Math.random() - 1.2) * 6,
+        size: 3 + Math.random() * 4,
+        color,
+        life: 1
+      });
+    }
+  }
+
+  function submitGuess() {
+    if (gameState !== "playing") return;
+    if (currentGuess.some((c) => c === null)) {
+      playTone(150, 0.12, "square", 0.05);
+      return;
+    }
+
+    const result = evaluateGuess(currentGuess, secretCode);
+    feedbacks[activeRow] = result;
+
+    if (result.exact === CODE_LENGTH) {
+      gameState = "won";
+      spawnWinParticles();
+      playTone(523.25, 0.12, "triangle", 0.08);
+      setTimeout(() => playTone(659.25, 0.12, "triangle", 0.08), 110);
+      setTimeout(() => playTone(783.99, 0.24, "triangle", 0.09), 220);
+      return;
+    }
+
+    if (activeRow === MAX_ROWS - 1) {
+      gameState = "lost";
+      playTone(220, 0.18, "sawtooth", 0.07);
+      setTimeout(() => playTone(165, 0.28, "sawtooth", 0.07), 160);
+      return;
+    }
+
+    activeRow++;
+    currentGuess = [null, null, null, null];
+    selectedSlot = 0;
+    playTone(420, 0.08, "triangle", 0.06);
+  }
+
+  // Drawing helpers
+  function drawRoundedRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+  }
+
+  function drawPeg(x, y, radius, colorId, isSelected = false, isGhost = false) {
+    ctx.save();
+    if (colorId === null) {
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = "#0f172a";
+      ctx.fill();
+      ctx.lineWidth = isSelected ? 2.5 : 1.5;
+      ctx.strokeStyle = isSelected
+        ? `rgba(56, 189, 248, ${0.65 + 0.35 * Math.sin(pulseTime * 5)})`
+        : "#243154";
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
+    const color = COLORS[colorId];
+    if (!isGhost) {
+      ctx.shadowColor = color.glow;
+      ctx.shadowBlur = 12;
+    }
+
+    const grad = ctx.createRadialGradient(
+      x - radius * 0.3,
+      y - radius * 0.3,
+      radius * 0.15,
+      x,
+      y,
+      radius
+    );
+    grad.addColorStop(0, "#ffffff");
+    grad.addColorStop(0.28, color.hex);
+    grad.addColorStop(1, "#0f172a");
+
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    if (isSelected) {
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = "#f8fafc";
+      ctx.stroke();
+    }
+
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+    ctx.font = "bold 12px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(color.label, x, y + 1);
+    ctx.restore();
+  }
+
+  function drawFeedbackGrid(x, y, feedback) {
+    const positions = [
+      [x, y - 8],
+      [x + 18, y - 8],
+      [x, y + 10],
+      [x + 18, y + 10]
+    ];
+
+    let idx = 0;
+    for (let i = 0; i < feedback.exact; i++) {
+      const [px, py] = positions[idx++];
+      ctx.beginPath();
+      ctx.arc(px, py, 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#22c55e";
+      ctx.fill();
+    }
+    for (let i = 0; i < feedback.partial; i++) {
+      const [px, py] = positions[idx++];
+      ctx.beginPath();
+      ctx.arc(px, py, 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#facc15";
+      ctx.fill();
+    }
+    while (idx < CODE_LENGTH) {
+      const [px, py] = positions[idx++];
+      ctx.beginPath();
+      ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#1e293b";
+      ctx.fill();
+    }
+  }
+
+  function drawSecretBar() {
+    drawRoundedRect(BOARD_X, SECRET_Y, WIDTH - BOARD_X * 2, 54, 10);
+    ctx.fillStyle = "#111a33";
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = gameState === "won" ? "#22c55e" : gameState === "lost" ? "#ef4444" : "#243154";
+    ctx.stroke();
+
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "bold 11px Segoe UI, sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText("CIPHER", BOARD_X + 14, SECRET_Y + 27);
+
+    const revealed = gameState !== "playing";
+    for (let i = 0; i < CODE_LENGTH; i++) {
+      const px = PEGS_START_X + i * PEG_GAP;
+      const py = SECRET_Y + 27;
+      if (revealed) {
+        drawPeg(px, py, PEG_RADIUS, secretCode[i]);
+      } else {
+        ctx.beginPath();
+        ctx.arc(px, py, PEG_RADIUS, 0, Math.PI * 2);
+        ctx.fillStyle = "#0b1224";
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = "#2b3b63";
+        ctx.stroke();
+        ctx.fillStyle = "#475569";
+        ctx.font = "bold 14px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("?", px, py + 1);
+      }
+    }
+
+    // Status badge
+    ctx.textAlign = "right";
+    ctx.font = "bold 12px Segoe UI, sans-serif";
+    if (gameState === "won") {
+      ctx.fillStyle = "#4ade80";
+      ctx.fillText("CRACKED!", WIDTH - BOARD_X - 16, SECRET_Y + 27);
+    } else if (gameState === "lost") {
+      ctx.fillStyle = "#f87171";
+      ctx.fillText("LOCKED", WIDTH - BOARD_X - 16, SECRET_Y + 27);
+    } else {
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillText(`TRY ${activeRow + 1}/${MAX_ROWS}`, WIDTH - BOARD_X - 16, SECRET_Y + 27);
+    }
+  }
+
+  function drawBoardRows() {
+    for (let r = 0; r < MAX_ROWS; r++) {
+      const y = ROW_START_Y + r * ROW_HEIGHT;
+      const isActive = r === activeRow && gameState === "playing";
+
+      drawRoundedRect(BOARD_X, y, WIDTH - BOARD_X * 2, ROW_HEIGHT - 6, 8);
+      ctx.fillStyle = isActive ? "rgba(56, 189, 248, 0.08)" : "rgba(17, 26, 51, 0.55)";
+      ctx.fill();
+      ctx.lineWidth = isActive ? 1.5 : 1;
+      ctx.strokeStyle = isActive ? "rgba(56, 189, 248, 0.5)" : "#1e2947";
+      ctx.stroke();
+
+      // Row number
+      ctx.fillStyle = isActive ? "#38bdf8" : "#64748b";
+      ctx.font = "bold 12px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(r + 1).padStart(2, "0"), BOARD_X + 24, y + (ROW_HEIGHT - 6) / 2);
+
+      // Pegs
+      for (let c = 0; c < CODE_LENGTH; c++) {
+        const px = PEGS_START_X + c * PEG_GAP;
+        const py = y + (ROW_HEIGHT - 6) / 2;
+        const isSelected = isActive && c === selectedSlot;
+        drawPeg(px, py, PEG_RADIUS, guesses[r][c], isSelected);
+      }
+
+      // Feedback
+      drawFeedbackGrid(FEEDBACK_X, y + (ROW_HEIGHT - 6) / 2, feedbacks[r]);
+    }
+  }
+
+  function drawPaletteAndControls() {
+    // Palette bar
+    drawRoundedRect(BOARD_X, PALETTE_Y - 26, WIDTH - BOARD_X * 2, 54, 10);
+    ctx.fillStyle = "#111a33";
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = "#243154";
+    ctx.stroke();
+
+    const spacing = 68;
+    const startX = WIDTH / 2 - ((COLORS.length - 1) * spacing) / 2;
+
+    for (let i = 0; i < COLORS.length; i++) {
+      const px = startX + i * spacing;
+      const py = PALETTE_Y;
+      const isHovered = hoverTarget?.type === "palette" && hoverTarget.index === i;
+      drawPeg(px, py, isHovered ? 20 : 18, i, isHovered);
+    }
+
+    // Clear button
+    const clearHover = hoverTarget?.type === "clear";
+    drawRoundedRect(CLEAR_BTN.x, CLEAR_BTN.y, CLEAR_BTN.w, CLEAR_BTN.h, 8);
+    ctx.fillStyle = clearHover ? "#1e293b" : "#111a33";
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "#334155";
+    ctx.stroke();
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "bold 13px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("CLEAR", CLEAR_BTN.x + CLEAR_BTN.w / 2, CLEAR_BTN.y + CLEAR_BTN.h / 2);
+
+    // Submit button
+    const ready = gameState === "playing" && currentGuess.every((c) => c !== null);
+    const submitHover = hoverTarget?.type === "submit";
+    drawRoundedRect(SUBMIT_BTN.x, SUBMIT_BTN.y, SUBMIT_BTN.w, SUBMIT_BTN.h, 8);
+    ctx.fillStyle = ready ? (submitHover ? "#7dd3fc" : "#38bdf8") : "#1e293b";
+    ctx.fill();
+    ctx.fillStyle = ready ? "#061224" : "#64748b";
+    ctx.font = "bold 13px Segoe UI, sans-serif";
+    ctx.fillText("SUBMIT", SUBMIT_BTN.x + SUBMIT_BTN.w / 2, SUBMIT_BTN.y + SUBMIT_BTN.h / 2);
+  }
+
+  function drawParticles() {
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.14;
+      p.life -= 0.015;
+      if (p.life <= 0) {
+        particles.splice(i, 1);
+        continue;
+      }
+      ctx.save();
+      ctx.globalAlpha = p.life;
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x, p.y, p.size, p.size);
+      ctx.restore();
+    }
+  }
+
+  function render(ts) {
+    pulseTime = ts * 0.001;
+    ctx.clearRect(0, 0, WIDTH, HEIGHT);
+
+    drawSecretBar();
+    drawBoardRows();
+    drawPaletteAndControls();
+    drawParticles();
+
+    requestAnimationFrame(render);
+  }
+
+  // Hit testing
+  function getCanvasCoords(e) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * WIDTH,
+      y: ((e.clientY - rect.top) / rect.height) * HEIGHT
+    };
+  }
+
+  function hitTest(x, y) {
+    // Palette
+    const spacing = 68;
+    const startX = WIDTH / 2 - ((COLORS.length - 1) * spacing) / 2;
+    for (let i = 0; i < COLORS.length; i++) {
+      const px = startX + i * spacing;
+      if (Math.hypot(x - px, y - PALETTE_Y) <= 22) {
+        return { type: "palette", index: i };
+      }
+    }
+
+    // Active row slots
+    if (gameState === "playing") {
+      const rowY = ROW_START_Y + activeRow * ROW_HEIGHT + (ROW_HEIGHT - 6) / 2;
+      for (let c = 0; c < CODE_LENGTH; c++) {
+        const px = PEGS_START_X + c * PEG_GAP;
+        if (Math.hypot(x - px, y - rowY) <= PEG_RADIUS + 4) {
+          return { type: "slot", index: c };
+        }
+      }
+    }
+
+    // Clear button
+    if (
+      x >= CLEAR_BTN.x &&
+      x <= CLEAR_BTN.x + CLEAR_BTN.w &&
+      y >= CLEAR_BTN.y &&
+      y <= CLEAR_BTN.y + CLEAR_BTN.h
+    ) {
+      return { type: "clear" };
+    }
+
+    // Submit button
+    if (
+      x >= SUBMIT_BTN.x &&
+      x <= SUBMIT_BTN.x + SUBMIT_BTN.w &&
+      y >= SUBMIT_BTN.y &&
+      y <= SUBMIT_BTN.y + SUBMIT_BTN.h
+    ) {
+      return { type: "submit" };
+    }
+
+    return null;
+  }
+
+  canvas.addEventListener("mousemove", (e) => {
+    const { x, y } = getCanvasCoords(e);
+    hoverTarget = hitTest(x, y);
+  });
+
+  canvas.addEventListener("mouseleave", () => {
+    hoverTarget = null;
+  });
+
+  canvas.addEventListener("click", (e) => {
+    const { x, y } = getCanvasCoords(e);
+    const target = hitTest(x, y);
+    if (!target) return;
+
+    if (target.type === "palette") {
+      placeColor(target.index);
+    } else if (target.type === "slot") {
+      if (currentGuess[target.index] !== null) {
+        clearSlot(target.index);
+      } else {
+        selectedSlot = target.index;
+      }
+    } else if (target.type === "clear") {
+      clearRow();
+    } else if (target.type === "submit") {
+      submitGuess();
+    }
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.key >= "1" && e.key <= "6") {
+      placeColor(Number(e.key) - 1);
+    } else if (e.key === "Backspace") {
+      e.preventDefault();
+      clearSlot(selectedSlot);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      submitGuess();
+    } else if (e.key === "ArrowLeft" && gameState === "playing") {
+      selectedSlot = Math.max(0, selectedSlot - 1);
+    } else if (e.key === "ArrowRight" && gameState === "playing") {
+      selectedSlot = Math.min(CODE_LENGTH - 1, selectedSlot + 1);
+    }
+  });
+
+  newGameBtn.addEventListener("click", resetGame);
+
+  soundToggle.addEventListener("click", () => {
+    soundEnabled = !soundEnabled;
+    soundToggle.textContent = soundEnabled ? "SFX: ON" : "SFX: OFF";
+  });
+
+  setupHiDPI();
+  resetGame();
+  requestAnimationFrame(render);
+})();
