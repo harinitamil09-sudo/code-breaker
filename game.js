@@ -68,6 +68,22 @@
   let particles = [];
   let pulseTime = 0;
 
+  // Player character (Cyber-Drone)
+  const player = {
+    x: PEGS_START_X,
+    y: ROW_START_Y - 12,
+    targetX: PEGS_START_X,
+    targetY: ROW_START_Y - 12,
+    facing: 1,
+    beamTimer: 0,
+    beamColor: "#38bdf8"
+  };
+
+  function updatePlayerTarget() {
+    player.targetX = PEGS_START_X + selectedSlot * PEG_GAP;
+    player.targetY = ROW_START_Y + activeRow * ROW_HEIGHT + 4;
+  }
+
   function setupHiDPI() {
     const dpr = window.devicePixelRatio || 1;
     canvas.width = WIDTH * dpr;
@@ -90,6 +106,9 @@
     selectedSlot = 0;
     gameState = "playing";
     particles = [];
+    updatePlayerTarget();
+    player.x = player.targetX;
+    player.y = player.targetY;
     playTone(440, 0.09, "triangle", 0.06);
   }
 
@@ -125,6 +144,8 @@
     if (gameState !== "playing") return;
     currentGuess[selectedSlot] = colorId;
     guesses[activeRow] = [...currentGuess];
+    player.beamTimer = 0.18;
+    player.beamColor = COLORS[colorId].hex;
     playTone(320 + colorId * 55, 0.07, "sine", 0.07);
 
     // Advance to next empty slot if available
@@ -448,12 +469,68 @@
     }
   }
 
+  function drawPlayer() {
+    if (gameState !== "playing") return;
+
+    updatePlayerTarget();
+    const dx = player.targetX - player.x;
+    if (Math.abs(dx) > 1) player.facing = dx > 0 ? 1 : -1;
+    player.x += dx * 0.22;
+    player.y += (player.targetY - player.y) * 0.22;
+
+    const bob = Math.sin(pulseTime * 5) * 2.5;
+    const px = player.x;
+    const py = player.y - 18 + bob;
+
+    ctx.save();
+
+    // Action beam when placing a color
+    if (player.beamTimer > 0) {
+      player.beamTimer -= 0.016;
+      ctx.strokeStyle = player.beamColor;
+      ctx.lineWidth = 3;
+      ctx.globalAlpha = Math.max(0, player.beamTimer / 0.18);
+      ctx.beginPath();
+      ctx.moveTo(px, py + 8);
+      ctx.lineTo(px, player.targetY + 14);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    // Thruster glow
+    ctx.beginPath();
+    ctx.arc(px, py + 10, 5 + Math.sin(pulseTime * 18) * 1.2, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(56, 189, 248, 0.45)";
+    ctx.fill();
+
+    // Drone body
+    ctx.shadowColor = "rgba(56, 189, 248, 0.65)";
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = "#0f172a";
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(px - 13, py - 9, 26, 18, 7);
+    ctx.fill();
+    ctx.stroke();
+
+    // Visor eye
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#38bdf8";
+    ctx.beginPath();
+    ctx.roundRect(px - 7 + player.facing * 2, py - 3, 12, 5, 2.5);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
   function render(ts) {
     pulseTime = ts * 0.001;
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
 
     drawSecretBar();
     drawBoardRows();
+    drawPlayer();
     drawPaletteAndControls();
     drawParticles();
 
@@ -552,9 +629,9 @@
     } else if (e.key === "Enter") {
       e.preventDefault();
       submitGuess();
-    } else if (e.key === "ArrowLeft" && gameState === "playing") {
+    } else if ((e.key === "ArrowLeft" || e.key === "a" || e.key === "A") && gameState === "playing") {
       selectedSlot = Math.max(0, selectedSlot - 1);
-    } else if (e.key === "ArrowRight" && gameState === "playing") {
+    } else if ((e.key === "ArrowRight" || e.key === "d" || e.key === "D") && gameState === "playing") {
       selectedSlot = Math.min(CODE_LENGTH - 1, selectedSlot + 1);
     }
   });
