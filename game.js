@@ -71,17 +71,48 @@
   // Player character (Cyber-Drone)
   const player = {
     x: PEGS_START_X,
-    y: ROW_START_Y - 12,
-    targetX: PEGS_START_X,
-    targetY: ROW_START_Y - 12,
+    y: ROW_START_Y + 4,
+    speed: 240,
     facing: 1,
     beamTimer: 0,
     beamColor: "#38bdf8"
   };
 
-  function updatePlayerTarget() {
-    player.targetX = PEGS_START_X + selectedSlot * PEG_GAP;
-    player.targetY = ROW_START_Y + activeRow * ROW_HEIGHT + 4;
+  const keys = {
+    left: false,
+    right: false,
+    up: false,
+    down: false
+  };
+
+  function updatePlayer(dt) {
+    if (gameState !== "playing") return;
+
+    let mx = 0;
+    let my = 0;
+    if (keys.left) mx -= 1;
+    if (keys.right) mx += 1;
+    if (keys.up) my -= 1;
+    if (keys.down) my += 1;
+
+    if (mx !== 0 || my !== 0) {
+      const len = Math.hypot(mx, my);
+      mx /= len;
+      my /= len;
+
+      if (mx !== 0) player.facing = mx > 0 ? 1 : -1;
+
+      player.x += mx * player.speed * dt;
+      player.y += my * player.speed * dt;
+
+      // Clamp within playing area
+      player.x = Math.max(BOARD_X + 20, Math.min(WIDTH - BOARD_X - 20, player.x));
+      player.y = Math.max(ROW_START_Y - 10, Math.min(PALETTE_Y - 36, player.y));
+
+      // Snap selectedSlot to nearest peg column
+      const nearest = Math.round((player.x - PEGS_START_X) / PEG_GAP);
+      selectedSlot = Math.max(0, Math.min(CODE_LENGTH - 1, nearest));
+    }
   }
 
   function setupHiDPI() {
@@ -106,9 +137,8 @@
     selectedSlot = 0;
     gameState = "playing";
     particles = [];
-    updatePlayerTarget();
-    player.x = player.targetX;
-    player.y = player.targetY;
+    player.x = PEGS_START_X;
+    player.y = ROW_START_Y + 4;
     playTone(440, 0.09, "triangle", 0.06);
   }
 
@@ -472,12 +502,6 @@
   function drawPlayer() {
     if (gameState !== "playing") return;
 
-    updatePlayerTarget();
-    const dx = player.targetX - player.x;
-    if (Math.abs(dx) > 1) player.facing = dx > 0 ? 1 : -1;
-    player.x += dx * 0.22;
-    player.y += (player.targetY - player.y) * 0.22;
-
     const bob = Math.sin(pulseTime * 5) * 2.5;
     const px = player.x;
     const py = player.y - 18 + bob;
@@ -487,12 +511,14 @@
     // Action beam when placing a color
     if (player.beamTimer > 0) {
       player.beamTimer -= 0.016;
+      const slotX = PEGS_START_X + selectedSlot * PEG_GAP;
+      const slotY = ROW_START_Y + activeRow * ROW_HEIGHT + (ROW_HEIGHT - 6) / 2;
       ctx.strokeStyle = player.beamColor;
       ctx.lineWidth = 3;
       ctx.globalAlpha = Math.max(0, player.beamTimer / 0.18);
       ctx.beginPath();
       ctx.moveTo(px, py + 8);
-      ctx.lineTo(px, player.targetY + 14);
+      ctx.lineTo(slotX, slotY);
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
@@ -524,8 +550,13 @@
     ctx.restore();
   }
 
+  let lastTime = 0;
   function render(ts) {
+    const dt = lastTime ? Math.min(0.05, (ts - lastTime) / 1000) : 0.016;
+    lastTime = ts;
     pulseTime = ts * 0.001;
+
+    updatePlayer(dt);
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
 
     drawSecretBar();
@@ -621,7 +652,15 @@
   });
 
   window.addEventListener("keydown", (e) => {
-    if (e.key >= "1" && e.key <= "6") {
+    if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+      keys.left = true;
+    } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+      keys.right = true;
+    } else if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") {
+      keys.up = true;
+    } else if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") {
+      keys.down = true;
+    } else if (e.key >= "1" && e.key <= "6") {
       placeColor(Number(e.key) - 1);
     } else if (e.key === "Backspace") {
       e.preventDefault();
@@ -629,10 +668,18 @@
     } else if (e.key === "Enter") {
       e.preventDefault();
       submitGuess();
-    } else if ((e.key === "ArrowLeft" || e.key === "a" || e.key === "A") && gameState === "playing") {
-      selectedSlot = Math.max(0, selectedSlot - 1);
-    } else if ((e.key === "ArrowRight" || e.key === "d" || e.key === "D") && gameState === "playing") {
-      selectedSlot = Math.min(CODE_LENGTH - 1, selectedSlot + 1);
+    }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+      keys.left = false;
+    } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+      keys.right = false;
+    } else if (e.key === "ArrowUp" || e.key === "w" || e.key === "W") {
+      keys.up = false;
+    } else if (e.key === "ArrowDown" || e.key === "s" || e.key === "S") {
+      keys.down = false;
     }
   });
 
