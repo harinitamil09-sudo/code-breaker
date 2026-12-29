@@ -74,7 +74,8 @@
   let particles = [];
   let pulseTime = 0;
   let currentLevel = 1;
-  let logicNodeUnlocked = false;
+  let logicNodesUnlocked = 0;
+  let requiredNodes = 1;
 
   // Player character (Cyber-Drone)
   const player = {
@@ -136,7 +137,9 @@
     );
   }
 
-  function resetGame() {
+  function resetGame(level = 1) {
+    currentLevel = level;
+    requiredNodes = currentLevel === 2 ? 2 : 1;
     secretCode = generateSecret();
     guesses = Array.from({ length: MAX_ROWS }, () => [null, null, null, null]);
     feedbacks = Array.from({ length: MAX_ROWS }, () => ({ exact: 0, partial: 0 }));
@@ -144,7 +147,7 @@
     activeRow = 0;
     selectedSlot = 0;
     gameState = "playing";
-    logicNodeUnlocked = false;
+    logicNodesUnlocked = 0;
     particles = [];
     player.x = PEGS_START_X;
     player.y = ROW_START_Y + 4;
@@ -401,15 +404,16 @@
     // Status badge
     ctx.textAlign = "right";
     ctx.font = "bold 11px Segoe UI, sans-serif";
+    const allNodes = logicNodesUnlocked >= requiredNodes;
     if (gameState === "won") {
       ctx.fillStyle = "#4ade80";
-      ctx.fillText(logicNodeUnlocked ? "LVL 1 COMPLETE!" : "CIPHER CRACKED!", WIDTH - BOARD_X - 16, SECRET_Y + 27);
+      ctx.fillText(allNodes ? `LVL ${currentLevel} COMPLETE!` : "CIPHER CRACKED!", WIDTH - BOARD_X - 16, SECRET_Y + 27);
     } else if (gameState === "lost") {
       ctx.fillStyle = "#f87171";
       ctx.fillText("LOCKED", WIDTH - BOARD_X - 16, SECRET_Y + 27);
     } else {
-      ctx.fillStyle = "#38bdf8";
-      ctx.fillText(`LVL ${currentLevel} • NODE ${logicNodeUnlocked ? "1/1" : "0/1"} • ${activeRow + 1}/${MAX_ROWS}`, WIDTH - BOARD_X - 16, SECRET_Y + 27);
+      ctx.fillStyle = currentLevel === 2 ? "#f59e0b" : "#38bdf8";
+      ctx.fillText(`LVL ${currentLevel} • NODE ${logicNodesUnlocked}/${requiredNodes} • ${activeRow + 1}/${MAX_ROWS}`, WIDTH - BOARD_X - 16, SECRET_Y + 27);
     }
   }
 
@@ -519,12 +523,13 @@
     ctx.fill();
     ctx.stroke();
 
+    const allNodes = logicNodesUnlocked >= requiredNodes;
     ctx.fillStyle = "#4ade80";
     ctx.font = "bold 20px Segoe UI, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(
-      logicNodeUnlocked ? "LEVEL 1 COMPLETE!" : "SYSTEM UNLOCKED",
+      allNodes ? `LEVEL ${currentLevel} COMPLETE!` : "SYSTEM UNLOCKED",
       WIDTH / 2,
       298
     );
@@ -532,15 +537,19 @@
     ctx.fillStyle = "#cbd5e1";
     ctx.font = "13px Segoe UI, sans-serif";
     ctx.fillText(
-      logicNodeUnlocked
+      allNodes
         ? `All systems unlocked in ${activeRow + 1} / ${MAX_ROWS} tries`
-        : `Cipher cracked! (Hack a Code Panel for 100%)`,
+        : `Cipher cracked! (Hack ${requiredNodes} Code Panel${requiredNodes > 1 ? "s" : ""} for 100%)`,
       WIDTH / 2,
       330
     );
     ctx.fillStyle = "#38bdf8";
     ctx.font = "bold 12px Segoe UI, sans-serif";
-    ctx.fillText("Click 'New Game' to play again", WIDTH / 2, 352);
+    ctx.fillText(
+      currentLevel === 1 && allNodes ? "Click 'New Game' for Level 2" : "Click 'New Game' to play again",
+      WIDTH / 2,
+      352
+    );
     ctx.restore();
   }
 
@@ -621,15 +630,20 @@
     ctx.restore();
   }
 
+  function getPanelPositions() {
+    const shift = currentLevel === 2 ? Math.sin(pulseTime * 1.4) * 55 : 0;
+    return [
+      { x: 6, y: 465 + shift, w: 16, h: 85, cx: 14, cy: 507 + shift },
+      { x: WIDTH - 22, y: 465 - shift, w: 16, h: 85, cx: WIDTH - 14, cy: 507 - shift }
+    ];
+  }
+
   function getNearbyPanel() {
     if (gameState !== "playing") return null;
-    const panels = [
-      { x: 14, y: 507 },
-      { x: WIDTH - 14, y: 507 }
-    ];
+    const panels = getPanelPositions();
     for (let i = 0; i < panels.length; i++) {
-      if (Math.hypot(player.x - panels[i].x, player.y - panels[i].y) <= 70) {
-        return panels[i];
+      if (Math.hypot(player.x - panels[i].cx, player.y - panels[i].cy) <= 70) {
+        return { x: panels[i].cx, y: panels[i].cy };
       }
     }
     return null;
@@ -687,16 +701,13 @@
       }
     }
 
-    // Digital Status Panels (bottom corners)
-    const panels = [
-      { x: 6, y: 465, w: 16, h: 85 },
-      { x: WIDTH - 22, y: 465, w: 16, h: 85 }
-    ];
+    // Digital Status Panels (shifting in Level 2)
+    const panels = getPanelPositions();
     const nearbyPanel = getNearbyPanel();
     for (const p of panels) {
-      const isNear = nearbyPanel && Math.abs(nearbyPanel.x - (p.x + p.w / 2)) < 5;
+      const isNear = nearbyPanel && Math.abs(nearbyPanel.x - p.cx) < 5;
       ctx.fillStyle = "#091226";
-      ctx.strokeStyle = isNear ? "#38bdf8" : "rgba(139, 92, 246, 0.45)";
+      ctx.strokeStyle = isNear ? "#38bdf8" : currentLevel === 2 ? "rgba(245, 158, 11, 0.55)" : "rgba(139, 92, 246, 0.45)";
       ctx.lineWidth = isNear ? 2 : 1;
       ctx.beginPath();
       ctx.roundRect(p.x, p.y, p.w, p.h, 4);
@@ -705,7 +716,7 @@
 
       // Animated waveform bar
       const barH = 18 + Math.sin(pulseTime * 6) * 12;
-      ctx.fillStyle = isNear ? "#38bdf8" : "rgba(139, 92, 246, 0.65)";
+      ctx.fillStyle = isNear ? "#38bdf8" : currentLevel === 2 ? "rgba(245, 158, 11, 0.7)" : "rgba(139, 92, 246, 0.65)";
       ctx.fillRect(p.x + 4, p.y + p.h - 10 - barH, p.w - 8, barH);
     }
 
@@ -868,7 +879,10 @@
     }
   });
 
-  newGameBtn.addEventListener("click", resetGame);
+  newGameBtn.addEventListener("click", () => {
+    const nextLevel = gameState === "won" && currentLevel === 1 && logicNodesUnlocked >= requiredNodes ? 2 : 1;
+    resetGame(nextLevel);
+  });
 
   soundToggle.addEventListener("click", () => {
     soundEnabled = !soundEnabled;
@@ -932,7 +946,7 @@
       btn.textContent = opt;
       btn.addEventListener("click", () => {
         if (opt === challenge.answer) {
-          logicNodeUnlocked = true;
+          logicNodesUnlocked++;
           const hintIndex = Math.floor(Math.random() * CODE_LENGTH);
           const hintColor = COLORS[secretCode[hintIndex]];
           if (gameState === "playing" && currentGuess[hintIndex] === null) {
