@@ -118,6 +118,23 @@
       player.x = Math.max(BOARD_X + 20, Math.min(WIDTH - BOARD_X - 20, player.x));
       player.y = Math.max(ROW_START_Y - 10, Math.min(PALETTE_Y - 36, player.y));
 
+      // Level 2 moving obstacle collision
+      if (currentLevel === 2) {
+        const obstacles = getLevel2Obstacles();
+        for (const obs of obstacles) {
+          if (
+            player.x + 12 > obs.x &&
+            player.x - 12 < obs.x + obs.w &&
+            player.y + 8 > obs.y &&
+            player.y - 26 < obs.y + obs.h
+          ) {
+            player.x -= mx * player.speed * dt * 1.4;
+            player.y -= my * player.speed * dt * 1.4;
+            playTone(140, 0.05, "square", 0.03);
+          }
+        }
+      }
+
       // Snap selectedSlot to nearest peg column
       const nearest = Math.round((player.x - PEGS_START_X) / PEG_GAP);
       selectedSlot = Math.max(0, Math.min(CODE_LENGTH - 1, nearest));
@@ -579,6 +596,34 @@
     ctx.restore();
   }
 
+  function getLevel2Obstacles() {
+    if (currentLevel !== 2) return [];
+    const shift1 = Math.sin(pulseTime * 1.6) * 115;
+    const shift2 = Math.cos(pulseTime * 1.3) * 115;
+    return [
+      { x: WIDTH / 2 - 70 + shift1, y: 235, w: 140, h: 10 },
+      { x: WIDTH / 2 - 70 + shift2, y: 385, w: 140, h: 10 }
+    ];
+  }
+
+  function drawObstacles() {
+    const obstacles = getLevel2Obstacles();
+    if (!obstacles.length) return;
+    ctx.save();
+    for (const obs of obstacles) {
+      ctx.shadowColor = "rgba(239, 68, 68, 0.7)";
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = "rgba(239, 68, 68, 0.85)";
+      ctx.strokeStyle = "#fca5a5";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(obs.x, obs.y, obs.w, obs.h, 5);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function drawPlayer() {
     if (gameState !== "playing") return;
 
@@ -751,6 +796,7 @@
     drawEnvironment();
     drawSecretBar();
     drawBoardRows();
+    drawObstacles();
     drawPlayer();
     drawPaletteAndControls();
     drawParticles();
