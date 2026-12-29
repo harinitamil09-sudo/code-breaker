@@ -617,10 +617,13 @@
 
     ctx.fillStyle = "#cbd5e1";
     ctx.font = "13px Segoe UI, sans-serif";
-    ctx.fillText("Wrong code — all 10 attempts used", WIDTH / 2, 326);
+    const reason = currentLevel === 2 && level2TimeLeft <= 0
+      ? "Time expired — system locked"
+      : "Wrong code — all 10 attempts used";
+    ctx.fillText(reason, WIDTH / 2, 326);
     ctx.fillStyle = "#38bdf8";
     ctx.font = "bold 12px Segoe UI, sans-serif";
-    ctx.fillText("Click 'New Game' to try again", WIDTH / 2, 350);
+    ctx.fillText("Click 'New Game' or press Enter to retry", WIDTH / 2, 350);
     ctx.restore();
   }
 
@@ -947,7 +950,12 @@
       clearSlot(selectedSlot);
     } else if (e.key === "Enter") {
       e.preventDefault();
-      submitGuess();
+      if (gameState !== "playing") {
+        const nextLevel = gameState === "won" && currentLevel === 1 && logicNodesUnlocked >= requiredNodes ? 2 : 1;
+        resetGame(nextLevel);
+      } else {
+        submitGuess();
+      }
     }
   });
 
