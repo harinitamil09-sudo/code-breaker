@@ -73,6 +73,7 @@
   let hoverTarget = null;
   let particles = [];
   let pulseTime = 0;
+  let currentLevel = 1;
 
   // Player character (Cyber-Drone)
   const player = {
@@ -397,7 +398,7 @@
 
     // Status badge
     ctx.textAlign = "right";
-    ctx.font = "bold 12px Segoe UI, sans-serif";
+    ctx.font = "bold 11px Segoe UI, sans-serif";
     if (gameState === "won") {
       ctx.fillStyle = "#4ade80";
       ctx.fillText("CRACKED!", WIDTH - BOARD_X - 16, SECRET_Y + 27);
@@ -406,7 +407,7 @@
       ctx.fillText("LOCKED", WIDTH - BOARD_X - 16, SECRET_Y + 27);
     } else {
       ctx.fillStyle = "#38bdf8";
-      ctx.fillText(`TRY ${activeRow + 1}/${MAX_ROWS}`, WIDTH - BOARD_X - 16, SECRET_Y + 27);
+      ctx.fillText(`LVL ${currentLevel} • TRY ${activeRow + 1}/${MAX_ROWS}`, WIDTH - BOARD_X - 16, SECRET_Y + 27);
     }
   }
 
